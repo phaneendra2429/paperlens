@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# PaperLens runtime data (SQLite DB + temporary PDF storage)
+data/
+.venv/
+node_modules/
+apps/web/.next/
