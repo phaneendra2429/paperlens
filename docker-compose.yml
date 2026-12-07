@@ -1,0 +1,64 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: infra/deploy/Dockerfile.api
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=${DATABASE_URL:-sqlite+aiosqlite:///./data/paperlens.db}
+      - STORAGE_BACKEND=${STORAGE_BACKEND:-local}
+      - JOB_BACKEND=${JOB_BACKEND:-inprocess}
+    volumes:
+      - paperlens_data:/app/data
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: infra/deploy/Dockerfile.web
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  # Optional production services (enable with: docker compose --profile prod up)
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["prod"]
+    environment:
+      POSTGRES_USER: paperlens
+      POSTGRES_PASSWORD: paperlens
+      POSTGRES_DB: paperlens
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    profiles: ["prod"]
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: .
+      dockerfile: infra/deploy/Dockerfile.api
+    profiles: ["prod"]
+    command: arq services.worker.worker.WorkerSettings
+    env_file:
+      - .env
+    environment:
+      - JOB_BACKEND=arq
+      - REDIS_URL=redis://redis:6379/0
+    depends_on:
+      - redis
+    restart: unless-stopped
+
+volumes:
+  paperlens_data:
+  pg_data:
